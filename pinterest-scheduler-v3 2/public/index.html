@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pinterest Scheduler — Crochet</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--coral:#D85A30;--coral-dark:#993C1D;--coral-light:#FAECE7;--green-bg:#EAF3DE;--green-text:#3B6D11;--blue-bg:#E6F1FB;--blue-text:#185FA5;--warn-bg:#FAEEDA;--warn-text:#854F0B;--err-bg:#FCEBEB;--err-text:#A32D2D;--border:#e2e2e2;--surface:#fafafa;--text:#1a1a1a;--muted:#666;--hint:#999}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f4f0;color:var(--text);min-height:100vh}
+.topbar{background:#fff;border-bottom:1px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;gap:1rem;height:56px;position:sticky;top:0;z-index:10}
+.topbar-logo{font-size:16px;font-weight:600;color:var(--coral)}
+.topbar-logo span{color:var(--text);font-weight:400}
+.topbar-status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.status-dot-live{width:8px;height:8px;border-radius:50%;background:#97C459;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.layout{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 56px)}
+.sidebar{background:#fff;border-right:1px solid var(--border);padding:1.25rem 0}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 1.25rem;font-size:14px;cursor:pointer;color:var(--muted);border-left:3px solid transparent;transition:all .15s}
+.nav-item:hover{background:var(--surface);color:var(--text)}
+.nav-item.active{color:var(--coral);background:var(--coral-light);border-left-color:var(--coral);font-weight:500}
+.nav-icon{font-size:16px;width:20px;text-align:center}
+.nav-section{padding:8px 1.25rem 4px;font-size:11px;color:var(--hint);text-transform:uppercase;letter-spacing:.06em;font-weight:500;margin-top:8px}
+.main{padding:1.75rem;overflow-y:auto}
+.page{display:none}.page.active{display:block}
+h2{font-size:18px;font-weight:600;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--muted);margin-bottom:1.5rem}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem}
+.card-title{font-size:14px;font-weight:600;margin-bottom:1rem;color:var(--text)}
+.field{margin-bottom:.875rem}
+.field label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;font-size:14px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--text);font-family:inherit;transition:border-color .15s}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--coral)}
+.field textarea{resize:vertical;min-height:70px;line-height:1.5}
+.hint{font-size:11px;color:var(--hint);margin-top:4px}
+.field a{font-size:11px;color:var(--blue-text)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--text);font-family:inherit;transition:all .15s}
+.btn:hover{background:var(--surface);border-color:#ccc}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--coral);color:#fff;border-color:var(--coral)}
+.btn-primary:hover{background:var(--coral-dark);border-color:var(--coral-dark)}
+.btn-danger{background:#fff;color:var(--err-text);border-color:#F7C1C1}
+.btn-danger:hover{background:var(--err-bg)}
+.bar{padding:9px 13px;border-radius:8px;font-size:13px;margin-bottom:.75rem;display:flex;align-items:flex-start;gap:8px}
+.bar-ok{background:var(--green-bg);color:var(--green-text);border:1px solid #C0DD97}
+.bar-err{background:var(--err-bg);color:var(--err-text);border:1px solid #F7C1C1}
+.bar-info{background:var(--blue-bg);color:var(--blue-text);border:1px solid #B5D4F4}
+.bar-warn{background:var(--warn-bg);color:var(--warn-text);border:1px solid #FAC775}
+.drop-zone{border:2px dashed var(--border);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;background:var(--surface);transition:all .15s}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--coral);background:var(--coral-light)}
+.drop-zone .icon{font-size:32px;margin-bottom:8px;color:var(--hint)}
+.drop-zone p{font-size:14px;color:var(--muted);margin-bottom:4px}
+.drop-zone span{font-size:12px;color:var(--hint)}
+.img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:1rem}
+.thumb{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb .rm{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:18px;height:18px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;line-height:1}
+.queue-wrap{display:flex;flex-direction:column;gap:10px}
+.qitem{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.qitem.posting{border-color:var(--coral);background:var(--coral-light)}
+.qitem.done{opacity:.6}
+.qitem.error-item{border-color:#F7C1C1;background:var(--err-bg)}
+.qthumb{width:58px;height:76px;object-fit:cover;border-radius:6px;flex-shrink:0;border:1px solid var(--border)}
+.qbody{flex:1;min-width:0}
+.qtitle{font-size:13px;font-weight:600;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qdesc{font-size:12px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:5px}
+.qmeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dot-ready{background:#97C459}
+.dot-posting{background:#378ADD;animation:pulse 1s infinite}
+.dot-done{background:#E60023}
+.dot-error{background:#E24B4A}
+.dot-pending{background:#FAC775}
+.qlabel{font-size:12px;color:var(--muted)}
+.qtime{font-size:11px;color:var(--hint)}
+.qactions{display:flex;gap:6px;margin-left:auto;flex-shrink:0}
+.qbtn{padding:5px 10px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit}
+.qbtn:hover{background:var(--surface)}
+.qbtn.retry{color:var(--blue-text);border-color:#B5D4F4}
+.qbtn.del{color:var(--err-text);border-color:#F7C1C1}
+.progress-wrap{background:#f0f0ee;border-radius:20px;height:6px;overflow:hidden;margin:10px 0}
+.progress-fill{height:100%;background:var(--coral);border-radius:20px;transition:width .5s}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.stat-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center}
+.stat-num{font-size:28px;font-weight:700;line-height:1}
+.stat-label{font-size:12px;color:var(--muted);margin-top:4px}
+.sched-info{background:var(--blue-bg);border:1px solid #B5D4F4;border-radius:10px;padding:1rem;margin-bottom:1rem;font-size:13px;color:var(--blue-text);line-height:1.6}
+.tags-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.tag{background:var(--coral-light);color:var(--coral-dark);border-radius:20px;padding:2px 9px;font-size:11px}
+.interval-row{display:flex;align-items:center;gap:12px}
+.interval-row input[type=range]{flex:1}
+.interval-val{font-size:14px;font-weight:600;min-width:60px;color:var(--coral)}
+@media(max-width:680px){.layout{grid-template-columns:1fr}.sidebar{display:none}.stat-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-logo">🧶 Crochet<span> Pinterest Scheduler</span></div>
+  <div class="topbar-status">
+    <div class="status-dot-live"></div>
+    Running 24/7
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" onclick="nav('dashboard')"><span class="nav-icon">📊</span>Dashboard</div>
+    <div class="nav-item" onclick="nav('upload')"><span class="nav-icon">📤</span>Upload & Generate</div>
+    <div class="nav-item" onclick="nav('queue')"><span class="nav-icon">📋</span>Pin Queue</div>
+    <div class="nav-section">Config</div>
+    <div class="nav-item" onclick="nav('settings')"><span class="nav-icon">⚙️</span>Settings</div>
+  </div>
+
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <h2>Dashboard</h2>
+      <p class="page-sub">Your scheduler is running. Pins post automatically on schedule.</p>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num" id="s-total">—</div><div class="stat-label">Total pins</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:var(--green-text)" id="s-done">—</div><div class="stat-label">Posted</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:#378ADD" id="s-ready">—</div><div class="stat-label">Queued</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:var(--err-text)" id="s-error">—</div><div class="stat-label">Errors</div></div>
+      </div>
+      <div class="sched-info" id="sched-info">Loading scheduler status...</div>
+      <div id="dash-queue"></div>
+    </div>
+
+    <!-- UPLOAD -->
+    <div class="page" id="page-upload">
+      <h2>Upload & Generate</h2>
+      <p class="page-sub">Upload images, add your Etsy link — AI writes a unique pin for each.</p>
+      <div class="card">
+        <div class="card-title">Listing details</div>
+        <div class="field">
+          <label>Etsy listing URL (applies to all images in this batch)</label>
+          <input type="url" id="etsyUrl" placeholder="https://www.etsy.com/listing/..." />
+        </div>
+        <div class="field">
+          <label>Product description (optional — helps AI write better pins)</label>
+          <textarea id="productDesc" placeholder="e.g. Beginner granny square blanket PDF pattern, US terms, 3 sizes..."></textarea>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Images</div>
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()"
+             ondragover="dz(event,'over')" ondragleave="dz(event,'leave')" ondrop="dz(event,'drop')">
+          <div class="icon">+</div>
+          <p>Click or drag images here</p>
+          <span>JPG / PNG / WEBP · max 20 images · 5MB each</span>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" multiple style="display:none" onchange="addFiles(this.files)" />
+        <div class="img-grid" id="imgGrid"></div>
+        <p style="font-size:12px;color:var(--hint);margin-top:8px" id="imgCount">0 images selected</p>
+      </div>
+      <div id="uploadMsg"></div>
+      <button class="btn btn-primary" onclick="doUpload()" id="uploadBtn">Generate all pins with AI →</button>
+    </div>
+
+    <!-- QUEUE -->
+    <div class="page" id="page-queue">
+      <h2>Pin Queue</h2>
+      <p class="page-sub">All your pins and their scheduled post times.</p>
+      <div style="display:flex;gap:8px;margin-bottom:1rem">
+        <button class="btn" onclick="loadQueue()">↻ Refresh</button>
+        <button class="btn btn-danger" onclick="clearDone()">Clear posted</button>
+      </div>
+      <div id="queueMsg"></div>
+      <div class="queue-wrap" id="queueList"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="page" id="page-settings">
+      <h2>Settings</h2>
+      <p class="page-sub">API keys and posting preferences. Saved to the server.</p>
+      <div class="card">
+        <div class="card-title">API keys</div>
+        <div class="field">
+          <label>Anthropic API key <a href="https://console.anthropic.com/settings/keys" target="_blank">→ get key</a></label>
+          <input type="password" id="cfg-anthropicKey" placeholder="sk-ant-..." />
+        </div>
+        <div class="field">
+          <label>Pinterest access token <a href="https://developers.pinterest.com" target="_blank">→ developers.pinterest.com</a></label>
+          <input type="password" id="cfg-pinterestToken" placeholder="OAuth token..." />
+          <p class="hint">Scopes needed: <strong>pins:write</strong> + <strong>boards:read</strong></p>
+        </div>
+        <div class="field">
+          <label>ImgBB API key <a href="https://api.imgbb.com" target="_blank">→ free at api.imgbb.com</a></label>
+          <input type="password" id="cfg-imgbbKey" placeholder="ImgBB key..." />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Pinterest board</div>
+        <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:8px">
+          <div class="field" style="flex:1;margin:0"><label>Board ID</label><input type="text" id="cfg-boardId" placeholder="123456789012345678" /></div>
+          <button class="btn" onclick="loadBoards()" style="white-space:nowrap;margin-bottom:0">Load boards</button>
+        </div>
+        <div id="boardStatus"></div>
+        <select id="boardSelect" style="width:100%;display:none;font-size:14px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--text);font-family:inherit;margin-top:8px" onchange="document.getElementById('cfg-boardId').value=this.value"></select>
+      </div>
+      <div class="card">
+        <div class="card-title">Posting interval</div>
+        <div class="interval-row">
+          <input type="range" id="cfg-intervalSlider" min="1" max="24" value="4" step="1" oninput="updInterval(this.value)" />
+          <span class="interval-val" id="intervalLabel">4h</span>
+        </div>
+        <p class="hint" style="margin-top:8px">Gap between each pin. Pinterest recommends 4–6h to avoid spam filters.</p>
+      </div>
+      <div id="settingsMsg"></div>
+      <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Navigation ────────────────────────────────────────────────────────────────
+function nav(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{if(n.textContent.toLowerCase().includes(page.slice(0,4)))n.classList.add('active');});
+  if(page==='queue')loadQueue();
+  if(page==='dashboard')loadDashboard();
+  if(page==='settings')loadSettings();
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+async function loadSettings(){
+  const d=await fetch('/api/config').then(r=>r.json());
+  // Keys come back masked — just show placeholder
+  document.getElementById('cfg-boardId').value=d.boardId||'';
+  const iv=parseInt(d.intervalHours||4);
+  document.getElementById('cfg-intervalSlider').value=iv;
+  document.getElementById('intervalLabel').textContent=iv+'h';
+}
+function updInterval(v){document.getElementById('intervalLabel').textContent=v+'h';}
+async function saveSettings(){
+  const body={
+    anthropicKey:document.getElementById('cfg-anthropicKey').value.trim()||undefined,
+    pinterestToken:document.getElementById('cfg-pinterestToken').value.trim()||undefined,
+    imgbbKey:document.getElementById('cfg-imgbbKey').value.trim()||undefined,
+    boardId:document.getElementById('cfg-boardId').value.trim(),
+    intervalHours:document.getElementById('cfg-intervalSlider').value
+  };
+  // Remove undefined
+  Object.keys(body).forEach(k=>body[k]===undefined&&delete body[k]);
+  await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  showMsg('settingsMsg','ok','Settings saved!');
+}
+async function loadBoards(){
+  document.getElementById('boardStatus').innerHTML='<div class="bar bar-warn">Loading boards...</div>';
+  try{
+    const boards=await fetch('/api/boards').then(r=>r.json());
+    if(boards.error)throw new Error(boards.error);
+    const sel=document.getElementById('boardSelect');
+    sel.innerHTML='<option value="">— select board —</option>';
+    boards.forEach(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=b.name;sel.appendChild(o);});
+    sel.style.display='block';
+    document.getElementById('boardStatus').innerHTML='<div class="bar bar-ok">Boards loaded — select one below</div>';
+  }catch(e){document.getElementById('boardStatus').innerHTML='<div class="bar bar-err">'+e.message+'</div>';}
+}
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+let uploadFiles=[];
+function dz(e,type){
+  e.preventDefault();
+  const z=document.getElementById('dropZone');
+  if(type==='over')z.classList.add('drag');
+  else if(type==='leave')z.classList.remove('drag');
+  else{z.classList.remove('drag');addFiles(e.dataTransfer.files);}
+}
+function addFiles(files){
+  Array.from(files).forEach(f=>{
+    if(f.size>5*1024*1024){alert(f.name+' is over 5MB');return;}
+    if(uploadFiles.length>=20){alert('Max 20 images');return;}
+    uploadFiles.push(f);
+  });
+  renderUploadGrid();
+}
+function removeUploadFile(i){uploadFiles.splice(i,1);renderUploadGrid();}
+function renderUploadGrid(){
+  const grid=document.getElementById('imgGrid');
+  grid.innerHTML='';
+  uploadFiles.forEach((f,i)=>{
+    const url=URL.createObjectURL(f);
+    const d=document.createElement('div');d.className='thumb';
+    d.innerHTML=`<img src="${url}"><button class="rm" onclick="removeUploadFile(${i})">×</button>`;
+    grid.appendChild(d);
+  });
+  document.getElementById('imgCount').textContent=uploadFiles.length+' image'+(uploadFiles.length!==1?'s':'')+' selected';
+}
+async function doUpload(){
+  if(!uploadFiles.length){showMsg('uploadMsg','err','Upload at least one image');return;}
+  if(!document.getElementById('etsyUrl').value.trim()){showMsg('uploadMsg','err','Enter your Etsy listing URL');return;}
+  const btn=document.getElementById('uploadBtn');
+  btn.disabled=true;
+  showMsg('uploadMsg','warn','Analyzing images with AI — this takes ~10s per image...');
+  const form=new FormData();
+  uploadFiles.forEach(f=>form.append('images',f));
+  form.append('etsyUrl',document.getElementById('etsyUrl').value.trim());
+  form.append('productDesc',document.getElementById('productDesc').value.trim());
+  try{
+    const r=await fetch('/api/upload',{method:'POST',body:form});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Upload failed');
+    showMsg('uploadMsg','ok',d.pins.length+' pins generated and added to the queue! They will post automatically.');
+    uploadFiles=[];renderUploadGrid();
+    document.getElementById('etsyUrl').value='';
+    document.getElementById('productDesc').value='';
+  }catch(e){showMsg('uploadMsg','err',e.message);}
+  btn.disabled=false;
+}
+
+// ── Queue ─────────────────────────────────────────────────────────────────────
+async function loadQueue(){
+  const pins=await fetch('/api/queue').then(r=>r.json());
+  const list=document.getElementById('queueList');
+  if(!pins.length){list.innerHTML='<p style="color:var(--hint);font-size:14px">No pins yet. Upload some images first.</p>';return;}
+  list.innerHTML=pins.map(p=>{
+    const dotClass='dot-'+(p.status==='done'?'done':p.status==='error'?'error':p.status==='posting'?'posting':'ready');
+    const when=p.status==='done'&&p.posted_at?'Posted '+timeAgo(p.posted_at):p.scheduled_at?'Scheduled: '+fmtTime(p.scheduled_at):'';
+    const tags=(p.hashtags||[]).slice(0,4).map(t=>'<span class="tag">#'+t+'</span>').join('');
+    const isError=p.status==='error';
+    return `<div class="qitem${p.status==='posting'?' posting':''}${p.status==='done'?' done':''}${isError?' error-item':''}">
+      <img class="qthumb" src="/uploads/${p.image_path?p.image_path.split('/').pop():''}" onerror="this.style.display='none'" />
+      <div class="qbody">
+        <div class="qtitle">${p.title||'(no title)'}</div>
+        <div class="qdesc">${p.description||''}</div>
+        ${tags?'<div class="tags-row">'+tags+'</div>':''}
+        <div class="qmeta">
+          <div class="qdot ${dotClass}"></div>
+          <span class="qlabel">${p.status}</span>
+          ${when?'<span class="qtime">· '+when+'</span>':''}
+          ${p.pin_id?'<span class="qtime" style="color:var(--green-text)">✓ '+p.pin_id+'</span>':''}
+        </div>
+        ${isError&&p.error?'<p style="font-size:11px;color:var(--err-text);margin-top:4px">'+p.error+'</p>':''}
+      </div>
+      <div class="qactions">
+        ${isError?'<button class="qbtn retry" onclick="retryPin('+p.id+')">Retry</button>':''}
+        <button class="qbtn del" onclick="deletePin('+p.id+')">×</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function deletePin(id){
+  await fetch('/api/queue/'+id,{method:'DELETE'});loadQueue();
+}
+async function retryPin(id){
+  await fetch('/api/queue/'+id+'/retry',{method:'POST'});loadQueue();
+}
+async function clearDone(){
+  const pins=await fetch('/api/queue').then(r=>r.json());
+  await Promise.all(pins.filter(p=>p.status==='done').map(p=>fetch('/api/queue/'+p.id,{method:'DELETE'})));
+  showMsg('queueMsg','ok','Cleared posted pins');loadQueue();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard(){
+  const pins=await fetch('/api/queue').then(r=>r.json());
+  document.getElementById('s-total').textContent=pins.length;
+  document.getElementById('s-done').textContent=pins.filter(p=>p.status==='done').length;
+  document.getElementById('s-ready').textContent=pins.filter(p=>p.status==='ready').length;
+  document.getElementById('s-error').textContent=pins.filter(p=>p.status==='error').length;
+  const next=pins.find(p=>p.status==='ready'&&p.scheduled_at);
+  const info=document.getElementById('sched-info');
+  if(next){
+    const diff=next.scheduled_at*1000-Date.now();
+    if(diff>0){
+      const h=Math.floor(diff/3600000),m=Math.floor((diff%3600000)/60000);
+      info.innerHTML='🕐 Next pin posts in <strong>'+(h>0?h+'h ':'')+m+'m</strong> — "'+next.title.slice(0,60)+'..."';
+    }else{
+      info.innerHTML='📌 A pin is due to post right now — the scheduler will pick it up within 1 minute.';
+    }
+  }else if(pins.filter(p=>p.status==='ready').length===0&&pins.length>0){
+    info.innerHTML='✅ All pins have been posted! Upload more images to continue.';
+  }else{
+    info.innerHTML='Queue is empty. Upload images in the <strong>Upload & Generate</strong> tab.';
+  }
+  // Show last 5
+  const recent=pins.filter(p=>p.status==='done').slice(0,5);
+  const dashQ=document.getElementById('dash-queue');
+  if(recent.length){
+    dashQ.innerHTML='<p style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--muted)">Recently posted</p>'+
+      recent.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0">
+        <span style="font-size:11px;color:var(--green-text);background:var(--green-bg);padding:2px 8px;border-radius:20px">Posted</span>
+        <span style="font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.title}</span>
+        <span style="font-size:11px;color:var(--hint)">${p.posted_at?timeAgo(p.posted_at):''}</span>
+      </div>`).join('');
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function showMsg(id,type,msg){
+  const el=document.getElementById(id);
+  el.innerHTML='<div class="bar bar-'+({ok:'ok',err:'err',warn:'warn',info:'info'}[type])+'">'+msg+'</div>';
+  if(type==='ok')setTimeout(()=>el.innerHTML='',4000);
+}
+function fmtTime(ts){
+  const d=new Date(ts*1000);
+  return d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+function timeAgo(ts){
+  const diff=Math.floor(Date.now()/1000)-ts;
+  if(diff<60)return diff+'s ago';
+  if(diff<3600)return Math.floor(diff/60)+'m ago';
+  if(diff<86400)return Math.floor(diff/3600)+'h ago';
+  return Math.floor(diff/86400)+'d ago';
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+loadDashboard();
+setInterval(loadDashboard,30000);
+</script>
+</body>
+</html>

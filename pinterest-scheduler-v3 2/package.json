@@ -1,0 +1,19 @@
+{
+  "name": "pinterest-crochet-scheduler",
+  "version": "1.0.0",
+  "description": "Auto-post crochet patterns to Pinterest from Etsy",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "form-data": "^4.0.0",
+    "multer": "^1.4.5-lts.1",
+    "node-cron": "^3.0.3",
+    "node-fetch": "^2.7.0"
+  }
+}
